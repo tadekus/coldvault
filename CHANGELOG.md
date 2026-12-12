@@ -4,6 +4,15 @@ All notable changes to ColdVault. Versions follow `MAJOR.MINOR.PATCH`
 (PATCH = fixes/tweaks, MINOR = features, MAJOR = breaking). The running version is
 in [`app/version.py`](app/version.py) and shown in the web UI header.
 
+## 1.30.0
+
+- **`./update.sh`: one update command for the master and agents.** It detects the
+  role and uses the right compose files, so the master and agent commands can no
+  longer be swapped. It shows what's new, refuses while this machine is uploading or
+  downloading (`--force` overrides), pulls fast-forward only, runs `env-check.sh`,
+  rebuilds, and waits until the container answers with the new version. `--check`
+  only reports; `--rebuild` rebuilds without anything new.
+
 ## 1.29.1
 
 - Sessions: a running session shows "measuring speed…" until there are a couple of

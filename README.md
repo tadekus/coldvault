@@ -312,8 +312,48 @@ later*.
 
 ## Running, restarting and updating
 
+### Updating: `./update.sh`
+
+One command updates the master and agents alike, run from the ColdVault folder:
+
+```bash
+./update.sh             # update, unless an upload or download is running here
+./update.sh --check     # only say whether there's a new version
+./update.sh --force     # update even while one is running (it is interrupted)
+./update.sh --rebuild   # rebuild and restart even if nothing new was pulled
+```
+
+It works out whether the machine is the master or an agent (`COLDVAULT_ROLE=agent` or
+`COLDVAULT_MASTER_URL` in `.env`, or an existing `coldvault-agent` container) and uses
+the matching compose files: plain `docker compose` on the master;
+`docker-compose.agent.yml` plus `docker-compose.override.yml` (if present) on an
+agent. Then:
+
+1. **Fetches and lists what's new.** If nothing is, it stops there. It also rebuilds
+   when the running container reports a different version than the checkout, e.g. after
+   a `git pull` without a rebuild.
+2. **Asks the running ColdVault whether it's busy.** It refuses while this machine is
+   uploading or downloading, because restarting would interrupt that. On the master it
+   also says which agents have work running. Agents wait while the master restarts and
+   carry on; only a master that's down for longer than `COLDVAULT_AGENT_FAIL_MINUTES`
+   fails their sessions.
+3. **`git pull --ff-only`, then runs the newly pulled `update.sh`** for the rest, so
+   changes to the update steps apply in the same run. Local edits to tracked files
+   stop the pull. Keep machine-specific settings in `.env` and
+   `docker-compose.override.yml`, which git ignores.
+4. **`./env-check.sh`**, which lists new settings and never changes `.env`, then
+   **`up -d --build`**. It finishes only when the container answers with the new
+   version.
+
+Update the master and its agents to the same version. If an update was pushed to a
+different git remote than the one a machine pulls from, point the machine at it once:
+`git remote set-url origin <url>`.
+
+### Other commands
+
 Everything below is run from the ColdVault folder (e.g. `~/coldvault`). On macOS add
-`-f docker-compose.mac.yml` to every command.
+`-f docker-compose.mac.yml` to every command. On an agent use
+`-f docker-compose.agent.yml -f docker-compose.override.yml` instead.
 
 ```bash
 # apply .env changes (recreates the container with the new settings)
@@ -326,7 +366,7 @@ docker compose restart
 docker compose down
 docker compose up -d
 
-# update to the latest version from GitHub, then rebuild and restart
+# update by hand (what ./update.sh does, without its checks)
 git pull
 ./env-check.sh          # anything new in .env.example?
 docker compose up -d --build
@@ -1224,8 +1264,8 @@ Within a few seconds the agent appears on the master's Dashboard under **Agents*
 agent itself serves only a small status page on its port (`http://pi:9999`) — connection
 to the master, current activity, drives — plus `/health` for monitoring.
 
-**Updating:** update both machines to the same version (`git pull` and the same
-`up -d --build` on each). If their protocol differs, the master refuses the agent with a
+**Updating:** update both machines to the same version: run `./update.sh` on each (it
+picks the agent's compose files by itself). If their protocol differs, the master refuses the agent with a
 message saying so, and the Dashboard marks a version mismatch.
 
 ### On a Raspberry Pi
